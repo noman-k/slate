@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { ThemedToaster } from "@/components/theme-switcher";
-import { themeScript, viewportScript } from "@/lib/theme-script";
+import { sidebarScript, themeScript, viewportScript } from "@/lib/theme-script";
 import { InlineScript } from "@/components/inline-script";
 import "./globals.css";
 // Workspace routes render <title> themselves (page data is client-side); auth routes set metadata.
@@ -21,6 +21,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <head>
         <InlineScript html={themeScript} />
         <InlineScript html={viewportScript} />
+        <InlineScript html={sidebarScript} />
       </head>
       <body>
         {children}

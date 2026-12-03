@@ -12,3 +12,10 @@ export const themeScript = `(function(){try{var p=localStorage.getItem("${THEME_
  * doesn't take zooming away. Only iOS gets it: elsewhere it would block pinch-zoom.
  */
 export const viewportScript = `(function(){try{var ios=/iP(hone|ad|od)/.test(navigator.platform)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);if(!ios)return;var fix=function(){document.querySelectorAll('meta[name="viewport"]').forEach(function(m){if(m.content.indexOf("maximum-scale")<0)m.content+=", maximum-scale=1";});};fix();new MutationObserver(fix).observe(document.documentElement,{childList:true,subtree:true});}catch(e){}})();`;
+
+/**
+ * Runs in <head> before the first paint: whether the sidebar starts closed (as last left, or
+ * always on a phone), so a reload shows it that way at once instead of sliding it shut.
+ * The workspace's CSS reads `data-sidebar` only until the app has taken over.
+ */
+export const sidebarScript = `(function(){try{var p=JSON.parse(localStorage.getItem("slate-preferences")||"{}");document.documentElement.dataset.sidebar=p.collapsed||matchMedia("(max-width: 760px)").matches?"collapsed":"open";}catch(e){}})();`;

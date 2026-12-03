@@ -25,6 +25,7 @@ import { exportFileName } from "@/lib/export";
 export function WorkspaceTopbar({
   collapsed,
   onShowSidebar,
+  peekTrigger,
   playbooks,
   chain,
   page,
@@ -39,6 +40,8 @@ export function WorkspaceTopbar({
   /** The sidebar is hidden, so the bar offers to show it. */
   collapsed: boolean;
   onShowSidebar: () => void;
+  /** Pointing at the button peeks at the sidebar (sidebar-peek.ts). */
+  peekTrigger?: { onPointerEnter: (e: React.PointerEvent) => void; onPointerLeave: (e: React.PointerEvent) => void };
   /** The Playbooks list is open (rather than a page). */
   playbooks: boolean;
   /** The open page and the pages above it, top first. */
@@ -58,11 +61,19 @@ export function WorkspaceTopbar({
   return (
     <header className="topbar">
       <div className="topbar-left">
-        {collapsed && (
-          <button className="icon-button" onClick={onShowSidebar} aria-label="Show sidebar">
-            <PanelLeft size={18} />
-          </button>
-        )}
+        {/* Always there, so a reload with the sidebar closed shows it from the first paint
+            (the CSS shows it then, before the app knows); hidden while the sidebar is open. */}
+        <button
+          className="icon-button show-sidebar"
+          data-hidden={collapsed ? undefined : ""}
+          aria-hidden={collapsed ? undefined : true}
+          tabIndex={collapsed ? undefined : -1}
+          onClick={onShowSidebar}
+          aria-label="Show sidebar"
+          {...peekTrigger}
+        >
+          <PanelLeft size={18} />
+        </button>
         <nav className="breadcrumbs" aria-label="Breadcrumb">
           {playbooks && (
             <span>

@@ -11,6 +11,7 @@ import {
   House,
   FileText,
   PanelLeftClose,
+  PanelLeftOpen,
   Settings,
   Trash2,
   Check,
@@ -48,6 +49,7 @@ import { ShortcutsPopover } from "./shortcuts";
 import { PageIcon } from "./page-icon";
 import { SidebarSkeleton } from "./skeletons";
 import { Keys, useKeys, useTouchOnly } from "./keys";
+import type { Peek } from "./sidebar-peek";
 export type PageAction = "rename" | "duplicate" | "trash" | "move" | "favorite" | "icon";
 interface Props {
   /** The workspace is still loading: its pages show as a skeleton. */
@@ -56,6 +58,12 @@ interface Props {
   activeId: string;
   expanded: Set<string>;
   collapsed: boolean;
+  /** The closed sidebar is floating out over the page (sidebar-peek.ts). */
+  peek?: Peek;
+  peekHandlers?: { onPointerEnter: (e: React.PointerEvent) => void; onPointerLeave: (e: React.PointerEvent) => void };
+  /** Just docked from a peek: in place at once, no slide. */
+  snap?: boolean;
+  /** Closes the sidebar, or (while it peeks) keeps it open. */
   onToggle: () => void;
   onOpen: (id: string) => void;
   onExpand: (id: string) => void;
@@ -388,7 +396,7 @@ export function Sidebar(p: Props) {
   useEffect(() => {
     const id = revealPending.current;
     const scroller = scrollRef.current;
-    if (!id || !scroller || p.collapsed) return;
+    if (!id || !scroller || (p.collapsed && !p.peek)) return;
     const row = scroller.querySelector<HTMLElement>(`[data-page-row="${window.CSS.escape(id)}"]`);
     if (!row) return; // Not rendered yet: an ancestor is still expanding.
     revealPending.current = null;
@@ -464,13 +472,15 @@ export function Sidebar(p: Props) {
   };
   const dragged = dragId ? pages.find((x) => x.id === dragId) : undefined;
   const initial = workspace?.name.trim().charAt(0).toUpperCase() || "S";
+  const hidden = p.collapsed && p.peek !== "open";
   return (
     <aside
-      className={`sidebar ${p.collapsed ? "is-collapsed" : ""}`}
+      className={`sidebar ${p.collapsed ? "is-collapsed" : ""} ${p.peek ? `is-peek ${p.peek === "closing" ? "is-peek-closing" : ""}` : ""} ${p.snap ? "is-snapping" : ""}`}
       style={{ width: p.collapsed ? 0 : SIDEBAR_WIDTH }}
       aria-label="Workspace navigation"
-      aria-hidden={p.collapsed}
-      inert={p.collapsed}
+      aria-hidden={hidden}
+      inert={hidden}
+      {...(p.peek ? p.peekHandlers : {})}
     >
       <div className="sidebar-inner" style={{ width: SIDEBAR_WIDTH }}>
         <div className="sidebar-top">
@@ -481,14 +491,25 @@ export function Sidebar(p: Props) {
             <button className="sidebar-icon" title="New page" aria-label="Create a page" onClick={() => p.onNew(null)}>
               <SquarePen size={17} />
             </button>
-            <button
-              className="sidebar-icon"
-              title={shortcut.withKeys("Close sidebar", "Mod+\\")}
-              aria-label="Collapse sidebar"
-              onClick={p.onToggle}
-            >
-              <PanelLeftClose size={17} />
-            </button>
+            {p.peek ? (
+              <button
+                className="sidebar-icon"
+                title={shortcut.withKeys("Keep sidebar open", "Mod+\\")}
+                aria-label="Keep sidebar open"
+                onClick={p.onToggle}
+              >
+                <PanelLeftOpen size={17} />
+              </button>
+            ) : (
+              <button
+                className="sidebar-icon"
+                title={shortcut.withKeys("Close sidebar", "Mod+\\")}
+                aria-label="Collapse sidebar"
+                onClick={p.onToggle}
+              >
+                <PanelLeftClose size={17} />
+              </button>
+            )}
           </span>
         </div>
         <button className="sidebar-search" onClick={p.onSearch}>

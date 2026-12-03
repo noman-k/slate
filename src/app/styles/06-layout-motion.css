@@ -442,6 +442,65 @@
     -webkit-touch-callout: none;
   }
 }
+/* A closed sidebar from the first paint: until the app takes over, the head script's
+   data-sidebar says where it was left, so a reload neither slides it shut nor shifts the
+   top bar when "Show sidebar" appears. Nothing moves until the app has settled. */
+.topbar .show-sidebar[data-hidden] {
+  display: none;
+}
+html[data-sidebar="collapsed"] .workspace-app:not(.is-settled) .topbar .show-sidebar {
+  display: flex;
+}
+.workspace-app:not(.is-settled) .sidebar,
+.sidebar.is-snapping {
+  transition: none;
+}
+@media (min-width: 761px) {
+  html[data-sidebar="collapsed"] .workspace-app:not(.is-settled) .sidebar {
+    width: 0 !important;
+    border-right-width: 0;
+  }
+  /* Closed, it leaves no line at the window's edge. */
+  .sidebar.is-collapsed {
+    border-right-width: 0;
+  }
+  /* Peeking (sidebar-peek.ts): the closed sidebar floats out over the page, under the
+     button that brought it, and slides back when the pointer leaves. */
+  .sidebar.is-peek {
+    overflow: visible;
+  }
+  .sidebar.is-peek .sidebar-inner {
+    position: absolute;
+    top: 48px;
+    bottom: 12px;
+    left: 0;
+    z-index: 50;
+    height: auto;
+    overflow: hidden;
+    background: var(--sidebar);
+    border: 1px solid var(--divider);
+    border-left: 0;
+    border-radius: 0 10px 10px 0;
+    box-shadow: var(--shadow-popover);
+    animation: sidebar-peek-in var(--motion-base) var(--ease);
+  }
+  .sidebar.is-peek-closing .sidebar-inner {
+    pointer-events: none;
+    animation: sidebar-peek-out 150ms var(--ease-in) forwards;
+  }
+}
+@keyframes sidebar-peek-in {
+  from {
+    opacity: 0;
+    transform: translateX(-24px);
+  }
+}
+@keyframes sidebar-peek-out {
+  to {
+    opacity: 0;
+    transform: translateX(-24px);
+  }
+}
 @media (max-width: 760px) {
   .sidebar {
     position: absolute;

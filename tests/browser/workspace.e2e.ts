@@ -696,6 +696,102 @@ test("the sidebar marks the open page in the tree and reveals it", async ({ page
   await expect(tree.locator('[aria-current="page"]')).toContainText("Rent Ledger");
   await expect(tree.locator('[aria-current="page"]')).toBeInViewport();
 });
+test("a closed sidebar stays closed through a reload, with nothing sliding or shifting", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const aside = page.locator("aside.sidebar");
+  await page.getByRole("button", { name: "Collapse sidebar" }).click();
+  await expect(aside).toHaveCSS("width", "0px");
+  // Watch every frame of the reload, with the app's code held back so that the first frames
+  // are the server's page alone: the sidebar must be closed and "Show sidebar" in place from
+  // the very first one.
+  await page.addInitScript(() => {
+    const frames: { sidebar: number; button: number | null }[] = [];
+    (window as unknown as { frames_: typeof frames }).frames_ = frames;
+    const sample = () => {
+      const sidebar = document.querySelector("aside.sidebar");
+      const button = document.querySelector(".topbar .show-sidebar");
+      if (sidebar)
+        frames.push({
+          sidebar: sidebar.getBoundingClientRect().width,
+          button: button && getComputedStyle(button).display !== "none" ? button.getBoundingClientRect().x : null,
+        });
+      if (frames.length < 600) requestAnimationFrame(sample);
+    };
+    requestAnimationFrame(sample);
+  });
+  await page.route("**/_next/static/chunks/**", async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 700));
+    await route.continue();
+  });
+  await page.reload();
+  await expect(page.getByLabel("Page title", { exact: true })).toHaveValue("Rent Ledger");
+  const frames = () =>
+    page.evaluate(() => (window as unknown as { frames_: { sidebar: number; button: number | null }[] }).frames_);
+  await expect.poll(async () => (await frames()).length).toBeGreaterThan(60);
+  const seen = await frames();
+  expect(Math.max(...seen.map((f) => f.sidebar))).toBe(0);
+  expect(seen.filter((f) => f.button === null)).toEqual([]);
+  expect(new Set(seen.map((f) => f.button)).size).toBe(1);
+  // Opening it again is remembered just the same.
+  await page.getByRole("button", { name: "Show sidebar" }).click();
+  await expect(aside).toHaveCSS("width", "272px");
+  await page.unrouteAll();
+  await page.reload();
+  await expect(page.getByLabel("Page title", { exact: true })).toHaveValue("Rent Ledger");
+  await expect(aside).toHaveCSS("width", "272px");
+  await expect(page.getByRole("button", { name: "Show sidebar" })).toBeHidden();
+});
+test("a closed sidebar peeks out while pointing at its button, and docks when it's clicked", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const aside = page.locator("aside.sidebar");
+  const sidebar = page.getByRole("complementary", { name: "Workspace navigation" });
+  const show = page.getByRole("button", { name: "Show sidebar" });
+  // While it peeks, its top button offers to keep it open (the closed sidebar itself takes no room).
+  const peeking = sidebar.getByRole("button", { name: "Keep sidebar open" });
+  const mainLeft = () => page.locator(".main-pane").evaluate((el) => el.getBoundingClientRect().x);
+  await page.getByRole("button", { name: "Collapse sidebar" }).click();
+  await expect(sidebar).toBeHidden();
+  // Pointing at the button brings it out, over the page (which stays where it is).
+  await show.hover();
+  await expect(peeking).toBeVisible();
+  await expect(aside).toHaveClass(/is-peek/);
+  expect(await mainLeft()).toBe(0);
+  // It can be used: the pointer moves into it and opens a page, and it stays out.
+  const row = sidebar
+    .locator('section[aria-label="Private"] .tree-row', { hasText: "Getting started" })
+    .locator(".tree-page");
+  await row.hover();
+  await row.click();
+  await expect(page.getByLabel("Page title", { exact: true })).toHaveValue("Getting started");
+  await expect(peeking).toBeVisible();
+  // Moving away puts it back.
+  await page.mouse.move(900, 450);
+  await expect(sidebar).toBeHidden();
+  await expect(aside).not.toHaveClass(/is-peek/);
+  // So does Esc.
+  await show.hover();
+  await expect(peeking).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(sidebar).toBeHidden();
+  // Clicking the button docks it: it stays when the pointer leaves, and the page moves over.
+  await page.mouse.move(900, 450);
+  await show.hover();
+  await expect(peeking).toBeVisible();
+  await show.click();
+  await expect(aside).toHaveCSS("width", "272px");
+  await expect(show).toBeHidden();
+  await page.mouse.move(900, 450);
+  await expect(sidebar).toBeVisible();
+  expect(await mainLeft()).toBe(272);
+  // From inside a peek, "Keep sidebar open" docks it too.
+  await page.getByRole("button", { name: "Collapse sidebar" }).click();
+  await page.mouse.move(900, 450);
+  await show.hover();
+  await peeking.click();
+  await page.mouse.move(900, 450);
+  await expect(aside).toHaveCSS("width", "272px");
+  await expect(sidebar.getByRole("button", { name: "Collapse sidebar" })).toBeVisible();
+});
 test("switching pages keeps your place and offers a quick way back", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 700 });
   await createPage(page, "Long read");

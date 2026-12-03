@@ -59,6 +59,7 @@ import type { Page, DbRecord, RecordOpenMode, WorkspaceState } from "@/lib/types
 import { DatabaseView, RecordProperties } from "./database/DatabaseView";
 import { EditorSkeleton, PageSkeleton } from "./skeletons";
 import { WorkspaceTopbar } from "./workspace-topbar";
+import { useSidebarPeek } from "./sidebar-peek";
 import { EmptyWorkspace, MissingPage } from "./workspace-empty";
 import { databaseScaffold, download, opensAsPage, timeAgo, withDatabase, type StarterView } from "./workspace-helpers";
 const DocumentEditor = dynamic(() => import("./editor/DocumentEditor").then((m) => m.DocumentEditor), {
@@ -80,6 +81,35 @@ export function WorkspaceApp() {
    * a phone keeps it closed and still, so it doesn't slide shut on every page load.
    */
   const [settled, setSettled] = useState(false);
+  // The sidebar starts as it was left (closed on a phone), before anything is painted: the
+  // head script (sidebarScript) already showed it that way, so nothing slides or shifts.
+  useLayoutEffect(() => {
+    let closed = window.matchMedia("(max-width: 760px)").matches;
+    try {
+      closed ||= !!JSON.parse(localStorage.getItem("slate-preferences") || "{}").collapsed;
+    } catch {}
+    document.documentElement.dataset.sidebar = closed ? "collapsed" : "open";
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- must land before the first paint
+    if (closed) setCollapsed(true);
+    // Animate from the next frame on, once that position is on screen.
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => setSettled(true));
+    });
+    return () => cancelAnimationFrame(frame);
+  }, []);
+  const sidebarPeek = useSidebarPeek(collapsed);
+  /** Docking a peeking sidebar puts it in place at once, without sliding it open again. */
+  const [snap, setSnap] = useState(false);
+  useEffect(() => {
+    if (!snap) return;
+    const frame = requestAnimationFrame(() => setSnap(false));
+    return () => cancelAnimationFrame(frame);
+  }, [snap]);
+  const showSidebar = () => {
+    if (sidebarPeek.peek === "open") setSnap(true);
+    sidebarPeek.reset();
+    setCollapsed(false);
+  };
   const [expanded, setExpanded] = useState(new Set<string>());
   const [recordId, setRecordId] = useState<string | null>(null);
   const [describing, setDescribing] = useState<string | null>(null);
@@ -312,9 +342,6 @@ export function WorkspaceApp() {
       try {
         const prefs = JSON.parse(localStorage.getItem("slate-preferences") || "{}");
         if (prefs.expanded) setExpanded(new Set(prefs.expanded));
-        if (prefs.collapsed || window.innerWidth < 760) setCollapsed(true);
-        // Animate from the next frame on, once that position is on screen.
-        requestAnimationFrame(() => requestAnimationFrame(() => setSettled(true)));
         if (Array.isArray(prefs.recent)) setRecent((ids) => [...new Set([...ids, ...prefs.recent])].slice(0, 12));
         if (prefs.last && typeof prefs.last === "object") {
           lastPages.current = { ...prefs.last, ...lastPages.current };
@@ -961,7 +988,10 @@ export function WorkspaceApp() {
         activeId={page?.id || activeId}
         expanded={expanded}
         collapsed={collapsed}
-        onToggle={() => setCollapsed((v) => !v)}
+        peek={sidebarPeek.peek}
+        peekHandlers={sidebarPeek.sidebar}
+        snap={snap}
+        onToggle={() => (collapsed ? showSidebar() : setCollapsed(true))}
         onOpen={open}
         onExpand={(pageId) =>
           setExpanded((s) => {
@@ -997,7 +1027,8 @@ export function WorkspaceApp() {
       <div className="main-pane">
         <WorkspaceTopbar
           collapsed={collapsed}
-          onShowSidebar={() => setCollapsed(false)}
+          onShowSidebar={showSidebar}
+          peekTrigger={sidebarPeek.trigger}
           playbooks={activeId === PLAYBOOKS_VIEW}
           chain={chain}
           page={page}
