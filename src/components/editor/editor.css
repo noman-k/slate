@@ -374,34 +374,30 @@
   scrollbar-width: thin;
   scrollbar-color: var(--scrollbar);
 }
-/* Tables look like Markdown tables on GitHub: every cell boxed in, a bold header row, and
-   every other row shaded. Scoped to the editor's own tables (.tableWrapper) so embedded
-   databases keep their styles. */
+/* Tables look like Markdown tables on GitHub: as wide as their content (up to the page,
+   then the text wraps), every cell boxed in, and a shaded, bold header row. The text is the
+   page's own size. Scoped to the editor's own tables (.tableWrapper) so embedded databases
+   keep their styles. Columns someone has dragged to a width keep it. */
 .slate-prose .tableWrapper table {
   border-collapse: collapse;
   border-spacing: 0;
-  width: 100%;
-  table-layout: fixed;
-  font-size: 14px;
+  width: auto;
+  table-layout: auto;
   line-height: 1.5;
 }
 .slate-prose .tableWrapper td,
 .slate-prose .tableWrapper th {
   position: relative;
   min-width: 80px;
-  padding: 6px 13px;
+  padding: 8px 14px;
   vertical-align: top;
   text-align: left;
   border: 1px solid var(--table-border);
 }
 .slate-prose .tableWrapper th {
-  background: transparent;
-  color: var(--text);
+  background: var(--table-header);
+  color: var(--text-strong);
   font-weight: 600;
-}
-/* The header is the first row, so the shaded body rows are the 2nd, 4th… after it. */
-.slate-prose .tableWrapper tr:nth-child(2n + 3) > td {
-  background: var(--table-stripe);
 }
 .slate-prose .tableWrapper td p,
 .slate-prose .tableWrapper th p {
